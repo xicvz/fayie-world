@@ -36,12 +36,17 @@ function updateMenu(): string {
       aria-label="${tx('VODKA version')}"></button>
     <div class="action-menu" popover id="update-menu" role="group" aria-label="${tx('VODKA update')}">
       <p>${tx('Installed v{0}', state.boot.appVersion)}</p>
+      <div class="update-track-note">
+        <strong>Fayie World v${esc(state.boot.appVersion)}</strong>
+        <span>Tracks upstream VODKA v${esc(state.boot.appVersion)} with 8 GB VRAM, 16 GB RAM, and hybrid CPU optimizations.</span>
+      </div>
       ${state.boot.platform?.updateMode === 'manual' ? `
       <p>${tx('Download {0} and extract it into a new folder.', state.boot.platform.archive)}</p>
       <button type="button" data-action="open-link" data-link="releases">${icons.download}${tx('Open releases')}</button>` : `
       <button type="button" data-action="review-update" id="menu-update" hidden></button>
       <button type="button" data-action="check-update" id="menu-check">${icons.refresh}${tx('Check for updates')}</button>
       <button type="button" data-action="previous-versions" id="menu-versions">${icons.revert}${tx('Other versions')}</button>
+      <button type="button" data-action="open-about">${icons.setup}<span>About Fayie World</span></button>
       <p role="status" id="update-result" hidden></p>`}
     </div>`
 }
@@ -60,7 +65,7 @@ function drawUpdateUi(): void {
       : available ? t('Update v{0}', available.latestVersion) : t('Updates')
     rail.innerHTML = `<bdi dir="ltr" class="rail-update-ver">v${esc(version)}</bdi><span class="rail-update-label">${esc(label)}</span>
       ${available ? `<span class="compact-update">${icons.download}<bdi dir="ltr">v${esc(available.latestVersion)}</bdi></span>` : ''}`
-    rail.title = `VODKA v${version} · ${available ? t('Update v{0}', available.latestVersion) : label}`
+    rail.title = `Fayie World v${version} (VODKA v${version}) · ${available ? t('Update v{0}', available.latestVersion) : label}`
     rail.setAttribute('aria-label', rail.title)
   }
   const review = el<HTMLButtonElement>('menu-update')
@@ -174,6 +179,7 @@ function showUpdate(): void {
     <p>${tx('VODKA will verify the download against the SHA-256 checksum from {0}.', info.source ?? 'GitHub')}</p>
     <div class="release-notes" tabindex="0" dir="auto">${esc(info.notes.trim() || info.releaseName)}</div>
     <p>${tx('Your settings, saves and shader cache are kept.')}</p>
+    <p class="update-fork-warning">Upstream VODKA v${esc(info.latestVersion)} is out. Installing directly replaces Fayie World with stock VODKA until Fayie World is rebuilt for v${esc(info.latestVersion)}.</p>
     <div class="version-actions">
       <button class="btn" type="button" autofocus>${tx('Cancel')}</button>
       <button class="btn primary" type="button">${tx('Update & Restart')}</button>

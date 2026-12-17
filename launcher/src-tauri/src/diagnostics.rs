@@ -53,6 +53,10 @@ pub(crate) struct LogEvent<'a> {
 }
 
 impl<'a> LogEvent<'a> {
+    pub(crate) fn is_problem(&self) -> bool {
+        matches!(self.level, Level::Warn | Level::Error)
+    }
+
     pub(crate) fn new(line: &'a Line, kind: Kind, failed: bool) -> Self {
         let text = line.text.trim_start();
         let trace = text

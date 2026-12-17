@@ -451,9 +451,37 @@ function renderSetup(): string {
   const recommendations = state.setupChecks.filter(check => check.id !== 'setup' || !state.boot?.platform?.runnerChoices.length)
   const passed = recommendations.filter(check => check.status === 'ok')
   const remaining = ['bad', 'warn', 'info'].flatMap(status => recommendations.filter(check => check.status === status))
+  const fayieVersion = esc(state.boot?.appVersion ?? '0.7.7')
   return `
     <div class="runtimes-stack system-page">
       ${renderHardware()}
+      <section class="fayie-build-card" aria-labelledby="fayie-build-heading">
+        <div class="fayie-build-head">
+          <div>
+            <h2 class="fayie-build-title" id="fayie-build-heading">Fayie World v${fayieVersion} · by 00991</h2>
+            <p class="fayie-build-sub">Tracks upstream VODKA v${fayieVersion} (GNU GPL-3.0) · Tuned for 8 GB VRAM, 16 GB RAM, and hybrid P+E laptops.</p>
+          </div>
+          <button type="button" class="btn sm" data-action="open-about">Details</button>
+        </div>
+        <dl class="fayie-build-list">
+          <div>
+            <dt>VRAM & ReBAR</dt>
+            <dd>768 MiB copy cap · 256 MiB window cap · early FG reserve</dd>
+          </div>
+          <div>
+            <dt>RAM & Launcher</dt>
+            <dd>768 MiB host floor · 192 MiB pager · auto working-set trim</dd>
+          </div>
+          <div>
+            <dt>Hybrid CPU</dt>
+            <dd>6 E-core translators (8P+12E) · 2 E-core DirectStorage workers</dd>
+          </div>
+          <div>
+            <dt>USB / HID</dt>
+            <dd>Async HID I/O · DS4 write backoff · adaptive SDL polling</dd>
+          </div>
+        </dl>
+      </section>
       ${state.boot?.platform?.runnerChoices.length ? renderRunnerSetup() : ''}
       <section aria-labelledby="recommendations-heading">
         <div class="card-head">

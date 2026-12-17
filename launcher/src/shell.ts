@@ -628,6 +628,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'open-link':
       await invoke<void>('open_link', { name: triggerBtn?.dataset.link ?? '' })
       break
+    case 'open-about':
+      openAboutDialog()
+      break
     case 'setup-recheck':
     case 'setup-pagefile':
     case 'setup-fix':
@@ -683,6 +686,57 @@ async function syncWindowMaxState(): Promise<void> {
   }
 }
 
+function openAboutDialog(): void {
+  if (document.querySelector('dialog.about-dialog')) return
+  const ver = state.boot?.appVersion ?? '0.7.7'
+  const dialog = document.createElement('dialog')
+  dialog.className = 'version-picker about-dialog'
+  dialog.setAttribute('aria-labelledby', 'about-title')
+  dialog.innerHTML = `
+    <div class="about-head">
+      <img src="/fayie-logo.png" alt="" width="36" height="36" draggable="false">
+      <div>
+        <h2 id="about-title">Fayie World v${esc(ver)}</h2>
+        <div class="about-head-meta">by 00991 · Synced with upstream VODKA v${esc(ver)}</div>
+      </div>
+    </div>
+    <p class="about-summary">Laptop-tuned custom fork tracking upstream VODKA releases version for version. Built for systems with 8 GB VRAM, 16 GB system RAM, and hybrid P+E core CPUs (tested on Predator Helios Neo 16S AI, Core Ultra 7 255HX, RTX 5060 Laptop 8 GB).</p>
+    <dl class="about-spec-list">
+      <div class="about-spec-row">
+        <dt>8 GB VRAM & ReBAR caps</dt>
+        <dd>768 MiB card-copy cap and 256 MiB ReBAR mapped-window cap on GPUs under 10 GiB, early frame-generation VRAM reservation, and separated PC-RAM vs. VRAM-mapped idle eviction (2,000 ms floor).</dd>
+      </div>
+      <div class="about-spec-row">
+        <dt>16 GB RAM & launcher trimming</dt>
+        <dd>Automatic 768 MiB host RAM floor (LARP_HOST_RAM_FLOOR_MB), 192 MiB warm pager pool (LARP_ARENA_KEEP), WebView2 single-renderer cap, minimized IPC/timer suspension, and Windows working-set trimming while playing.</dd>
+      </div>
+      <div class="about-spec-row">
+        <dt>Hybrid P+E scheduling</dt>
+        <dd>Scales deferred command-list translators to 6 threads across E-cores on hybrid non-SMT CPUs (8P+12E) and enables 2 E-core DirectStorage burst workers on hosts with 16 GiB or less RAM and 8+ E-cores.</dd>
+      </div>
+      <div class="about-spec-row">
+        <dt>Input & USB/HID stability</dt>
+        <dd>Async HID feature I/O, DualShock 4 write backoff, adaptive SDL polling, and safer submit-ahead thread priority.</dd>
+      </div>
+      <div class="about-spec-row">
+        <dt>Upstream sync & license</dt>
+        <dd>Independent fork of skuza-oss/vodka (v${esc(ver)}), distributed under GNU GPL-3.0. Contains no original game files, assets, or proprietary SDK binaries.</dd>
+      </div>
+    </dl>
+    <p class="about-foot-note">Portable binaries: fayie-world-launcher.exe / fayie-world.exe · marker: fayie-portable.txt</p>
+    <div class="version-actions">
+      <button class="btn" type="button" data-action="open-link" data-link="upstream">Upstream VODKA</button>
+      <button class="btn" type="button" data-action="open-link" data-link="releases">VODKA Releases</button>
+      <button class="btn primary" type="button" autofocus>Close</button>
+    </div>`
+  const closeBtn = dialog.querySelector<HTMLButtonElement>('.version-actions .btn.primary')!
+  dialog.onkeydown = guardRepeat
+  dialog.onclose = () => dialog.remove()
+  closeBtn.onclick = () => dialog.close()
+  document.querySelector('#app')!.append(dialog)
+  dialog.showModal()
+}
+
 function mountShell(): void {
   state.tab = normalizeTab(state.tab)
   app.innerHTML = `
@@ -690,8 +744,8 @@ function mountShell(): void {
       <div class="titlebar" data-tauri-drag-region>
         <div class="titlebar-brand" data-tauri-drag-region>
           <img src="/fayie-logo.png" alt="" width="15" height="15" draggable="false" data-tauri-drag-region>
-          <span class="titlebar-name" data-tauri-drag-region>FAYIE WORLD</span>
-          <span class="titlebar-author" data-tauri-drag-region>00991</span>
+          <span class="titlebar-name" data-tauri-drag-region>Fayie World</span>
+          <span class="titlebar-ver" data-tauri-drag-region>v${esc(state.boot.appVersion)}</span>
         </div>
         <div class="win-controls" role="group" aria-label="${tx('Window controls')}">
           <button type="button" class="win-btn" data-action="win-min" title="${tx('Minimize')}" aria-label="${tx('Minimize window')}">${icons.winMin}</button>
@@ -702,11 +756,11 @@ function mountShell(): void {
 
       <div class="shell">
         <aside class="rail" aria-label="${tx('Launcher navigation')}">
-          <div class="wordmark" data-tauri-drag-region aria-label="FAYIE WORLD by 00991">
+          <div class="wordmark" data-tauri-drag-region aria-label="Fayie World by 00991">
             <div class="wordmark-row" data-tauri-drag-region>
-              <img class="wordmark-logo" src="/fayie-logo.png" alt="" width="40" height="40" draggable="false" data-tauri-drag-region>
+              <img class="wordmark-logo" src="/fayie-logo.png" alt="" width="36" height="36" draggable="false" data-tauri-drag-region>
               <div class="wordmark-text" data-tauri-drag-region>
-                <span class="wordmark-name" data-tauri-drag-region>FAYIE<br>WORLD</span>
+                <span class="wordmark-name" data-tauri-drag-region>Fayie World</span>
                 <span class="wordmark-by" data-tauri-drag-region>by 00991</span>
               </div>
             </div>
@@ -727,8 +781,9 @@ function mountShell(): void {
           </nav>
           <div class="rail-footer">
             ${updateMenu()}
-            <button type="button" class="rail-credit" data-action="open-link" data-link="upstream" title="Based on VODKA by skuza-oss (GNU GPL-3.0)">
-              <span>Based on VODKA · GPL-3.0</span>
+            <button type="button" class="rail-credit" data-action="open-about" title="About Fayie World (based on VODKA, GNU GPL-3.0)">
+              <span>About Fayie World</span>
+              <span>GPL-3.0</span>
             </button>
           </div>
         </aside>
