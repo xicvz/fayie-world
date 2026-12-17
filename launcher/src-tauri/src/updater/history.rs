@@ -128,11 +128,8 @@ pub(super) fn release(source: Source, tag: Option<&str>) -> Result<UpdateInfo> {
 
 pub(super) fn rollback(tag: &str) -> Result<UpdateInfo> {
     rollback_version(tag)?;
-    release(Source::GitHub, Some(tag)).or_else(|github| {
-        release(Source::Mirror, Some(tag)).map_err(|mirror| {
-            anyhow!("Could not verify {tag}. GitHub: {github:#}. Mirror: {mirror:#}")
-        })
-    })
+    release(Source::GitHub, Some(tag))
+        .map_err(|github| anyhow!("Could not verify {tag} on GitHub: {github:#}"))
 }
 
 fn eligible(source: Source, releases: Vec<GitHubRelease>) -> Vec<UpdateInfo> {
@@ -156,11 +153,8 @@ fn list(source: Source) -> Result<Vec<UpdateInfo>> {
 }
 
 pub fn previous_releases() -> Result<Vec<UpdateInfo>> {
-    list(Source::GitHub).or_else(|github| {
-        list(Source::Mirror).map_err(|mirror| {
-            anyhow!("Could not list releases. GitHub: {github:#}. Mirror: {mirror:#}")
-        })
-    })
+    list(Source::GitHub)
+        .map_err(|github| anyhow!("Could not list releases on GitHub: {github:#}"))
 }
 
 // The checksum authenticates the ZIP against the release metadata. Check the
@@ -324,7 +318,7 @@ mod tests {
         for nullable in [false, true] {
             let mut json = serde_json::json!({
                 "tag_name":"v0.5.0", "draft":false, "prerelease":false,
-                "html_url":"https://github.com/skuza-oss/vodka/releases/tag/v0.5.0"
+                "html_url":"https://github.com/xicvz/fayie-world/releases/tag/v0.5.0"
             });
             if nullable {
                 json["name"] = serde_json::Value::Null;

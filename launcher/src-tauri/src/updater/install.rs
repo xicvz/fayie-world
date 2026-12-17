@@ -5,6 +5,7 @@ use super::*;
 pub(super) struct Package {
     entries: Vec<(PathBuf, Vec<u8>)>,
     launcher: Option<Vec<u8>>,
+    launcher_name: &'static str,
     vodka: bool,
 }
 
@@ -12,7 +13,8 @@ pub(super) fn unpack(archive_file: File, rollback: Option<&str>) -> Result<Packa
     let mut archive = ZipArchive::new(archive_file).context("Opening downloaded ZIP archive")?;
     let mut entries: Vec<(PathBuf, Vec<u8>)> = Vec::new();
     let mut launcher_bytes: Option<Vec<u8>> = None;
-    let mut installed_vodka_exe = false;
+    let mut launcher_name = "vodka-launcher.exe";
+    let mut core_name: Option<&'static str> = None;
 
     let mut paths = std::collections::HashSet::new();
     let mut remaining = MAX_RELEASE_ZIP;
@@ -46,7 +48,9 @@ pub(super) fn unpack(archive_file: File, rollback: Option<&str>) -> Result<Packa
             rel.display()
         );
         remaining -= bytes.len() as u64;
-        if rel == Path::new("vodka.exe")
+        if rel == Path::new("fayie-world.exe")
+            || rel == Path::new("fayie-world-launcher.exe")
+            || rel == Path::new("vodka.exe")
             || rel == Path::new("larp.exe")
             || rel == Path::new("vodka-launcher.exe")
         {
@@ -56,16 +60,22 @@ pub(super) fn unpack(archive_file: File, rollback: Option<&str>) -> Result<Packa
                 rel.display()
             );
         }
-        if rel == Path::new("vodka-launcher.exe") {
+        if rel == Path::new("fayie-world-launcher.exe") {
+            launcher_name = "fayie-world-launcher.exe";
+            launcher_bytes = Some(bytes);
+        } else if rel == Path::new("vodka-launcher.exe") {
             launcher_bytes = Some(bytes);
         } else {
-            if rel == Path::new("vodka.exe") {
-                installed_vodka_exe = true;
+            if rel == Path::new("fayie-world.exe") {
+                core_name = Some("fayie-world.exe");
+            } else if rel == Path::new("vodka.exe") && core_name.is_none() {
+                core_name = Some("vodka.exe");
             }
             entries.push((rel, bytes));
         }
     }
 
+    let installed_vodka_exe = core_name.is_some();
     ensure!(
         installed_vodka_exe
             || entries
@@ -75,22 +85,18 @@ pub(super) fn unpack(archive_file: File, rollback: Option<&str>) -> Result<Packa
     );
     ensure!(
         !installed_vodka_exe || launcher_bytes.is_some(),
-        "Downloaded VODKA release is missing vodka-launcher.exe"
+        "Downloaded release is missing the launcher executable"
     );
 
-    // Replace vodka.exe first so if an external game process holds a lock we abort cleanly
+    // Replace the core executable first so if an external game process holds a lock we abort cleanly
     // before touching shader-replace/ or the launcher executable.
-    let core = if installed_vodka_exe {
-        "vodka.exe"
-    } else {
-        "larp.exe"
-    };
+    let core = core_name.unwrap_or("larp.exe");
     entries.sort_by_key(|(rel, _)| rel != Path::new(core));
 
     if let Some(tag) = rollback {
         ensure!(
             installed_vodka_exe && !paths.contains("larp.exe"),
-            "This release predates paired VODKA builds"
+            "This release predates paired builds"
         );
         let launcher = launcher_bytes
             .as_deref()
@@ -100,6 +106,7 @@ pub(super) fn unpack(archive_file: File, rollback: Option<&str>) -> Result<Packa
     Ok(Package {
         entries,
         launcher: launcher_bytes,
+        launcher_name,
         vodka: installed_vodka_exe,
     })
 }
@@ -409,16 +416,26 @@ impl<'a> Journal<'a> {
 // Older packages always install vodka.exe. With a custom runner name they
 // would leave the configured runtime unchanged and downgrade only the launcher.
 // Read the saved path without Config::load, which may migrate and rewrite it.
+fn default_sibling_core(current: &Path) -> PathBuf {
+    let fayie = current.with_file_name("fayie-world.exe");
+    if fayie.is_file() {
+        fayie
+    } else {
+        current.with_file_name("vodka.exe")
+    }
+}
+
 pub(super) fn rollback_root(base: &Path, current: &Path, selected: &Path) -> Result<PathBuf> {
     let core = if selected.as_os_str().is_empty() {
-        current.with_file_name("vodka.exe")
+        default_sibling_core(current)
     } else {
         selected.to_owned()
     };
     ensure!(
-        core.file_name()
-            .is_some_and(|n| n.eq_ignore_ascii_case("vodka.exe")),
-        "Select the VODKA executable (vodka.exe)"
+        core.file_name().is_some_and(|n| {
+            n.eq_ignore_ascii_case("fayie-world.exe") || n.eq_ignore_ascii_case("vodka.exe")
+        }),
+        "Select the Fayie World executable (fayie-world.exe / vodka.exe)"
     );
     crate::config::validate_path("larpExe", &core)?;
     let file = base.join("launcher-config.json");
@@ -439,7 +456,7 @@ pub(super) fn rollback_root(base: &Path, current: &Path, selected: &Path) -> Res
     // With no saved path only the adjacent runner is implied. In particular,
     // losing a previously verified external selection must cancel the install.
     let expected = if saved.as_os_str().is_empty() {
-        current.with_file_name("vodka.exe")
+        default_sibling_core(current)
     } else {
         saved
     };
@@ -472,7 +489,7 @@ pub(super) fn apply(
             let dest = root.join(rel);
             staged.push((stage(&dest, bytes)?, dest, bytes));
         }
-        let canonical = root.join("vodka-launcher.exe");
+        let canonical = root.join(package.launcher_name);
         let mut launchers = Vec::new();
         let mut target = current;
         if let (Some(current), Some(bytes)) = (current, &package.launcher) {
@@ -518,6 +535,7 @@ mod tests {
                 ),
             ],
             launcher: Some(b"new launcher".to_vec()),
+            launcher_name: "vodka-launcher.exe",
             vodka: true,
         }
     }

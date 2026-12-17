@@ -2200,11 +2200,11 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   color: var(--fg-muted);
 }
 
-.update-fork-warning {
+.update-fork-note {
   padding: 10px 12px;
   border-radius: var(--r);
-  background: color-mix(in srgb, var(--warn) 10%, var(--well));
-  box-shadow: inset calc(var(--inline-sign) * 3px) 0 0 var(--warn);
+  background: var(--well);
+  box-shadow: inset calc(var(--inline-sign) * 3px) 0 0 var(--accent);
   color: var(--fg) !important;
   font-size: 13px;
 }

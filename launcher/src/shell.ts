@@ -726,7 +726,7 @@ function openAboutDialog(): void {
     <p class="about-foot-note">Portable binaries: fayie-world-launcher.exe / fayie-world.exe · marker: fayie-portable.txt</p>
     <div class="version-actions">
       <button class="btn" type="button" data-action="open-link" data-link="upstream">Upstream VODKA</button>
-      <button class="btn" type="button" data-action="open-link" data-link="releases">VODKA Releases</button>
+      <button class="btn" type="button" data-action="open-link" data-link="releases">Fayie World Releases</button>
       <button class="btn primary" type="button" autofocus>Close</button>
     </div>`
   const closeBtn = dialog.querySelector<HTMLButtonElement>('.version-actions .btn.primary')!
