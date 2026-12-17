@@ -675,7 +675,9 @@ fn streaming_workers(base: usize, parallelism: usize, ecores: usize) -> usize {
 /// asleep during light streaming and only assist during
 /// cold-driving bursts or when High/Realtime lanes wait behind busy primaries.
 fn burst_workers_for(base: usize, primary: usize, ecores: usize) -> usize {
-    if ecores >= 4 {
+    if ecores >= 8 && primary <= 4 {
+        2
+    } else if ecores >= 4 {
         0
     } else {
         base.saturating_sub(primary).min(2)
@@ -908,7 +910,8 @@ fn work(scheduler: &'static Scheduler, burst: bool, reader: usize, guard: bool) 
         primary
     };
     let adaptive = auto && (burst || reader < 2);
-    let allow_above_normal = crate::modules::placement::effective_frame_threads() > 16;
+    let allow_above_normal = crate::modules::placement::effective_frame_threads() > 16
+        || crate::modules::placement::background_ecores_count() >= 8;
     let mut current = base;
     let _ = set_worker_priority(base, burst);
     let mut lanes = scheduler.lock();
@@ -2295,7 +2298,9 @@ mod queue_tests {
         assert_eq!(pool(32, 16, 0), (12, 0));
         assert_eq!(pool(64, 16, 0), (16, 0));
         assert_eq!(pool(16, 16, 0), (4, 0));
+        assert_eq!(pool(16, 20, 12), (4, 2));
         assert_eq!(pool(32, 16, 6), (6, 0));
+        assert_eq!(pool(32, 20, 12), (12, 0));
         assert_eq!(pool(32, 17, 0), (12, 0));
     }
 
@@ -2401,6 +2406,8 @@ mod queue_tests {
         assert_eq!(burst_workers_for(12, 2, 0), 2);
         assert_eq!(burst_workers_for(12, 12, 0), 0);
         assert_eq!(burst_workers_for(12, 4, 4), 0);
+        assert_eq!(burst_workers_for(4, 4, 12), 2);
+        assert_eq!(burst_workers_for(6, 6, 12), 0);
 
         let mut lanes = test_lanes(STAGING);
         lanes.lanes.insert(1, Lane::new(0, 16)); // Normal
