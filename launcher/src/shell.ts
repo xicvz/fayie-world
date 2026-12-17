@@ -989,7 +989,11 @@ function mountShell(): void {
       </div>
 
       <header class="top" data-tauri-drag-region>
-        <div class="brand" data-tauri-drag-region>${brandMark}<b data-tauri-drag-region>VODKA</b></div>
+        <div class="brand" data-tauri-drag-region aria-label="FAYIE WORLD by 00991">
+          <img class="wordmark-logo" src="/fayie-logo.png" alt="" width="24" height="24" draggable="false" data-tauri-drag-region>
+          <b data-tauri-drag-region>FAYIE WORLD</b>
+          <span class="wordmark-by" data-tauri-drag-region>by 00991</span>
+        </div>
         <nav class="nav" role="tablist" aria-label="${tx('Primary views')}">
           <span class="slab"></span>
           ${primary.map(id => `<button class="nv" id="tab-${id}" role="tab" data-tab="${id}" aria-controls="pane"
@@ -999,13 +1003,13 @@ function mountShell(): void {
         </nav>
         <div class="grow" data-tauri-drag-region></div>
         <div class="rail-links">
-          <button type="button" class="rail-link fluxer" data-action="open-link" data-link="fluxer" aria-label="${tx('Join Fluxer')}" title="${tx('Join the VODKA server on Fluxer')}">
-            <span class="rail-link-icon">${icons.fluxer}</span>
-            <span class="rail-link-text"><strong>${tx('Join Fluxer')}</strong><small>${tx('VODKA community')}</small></span>
+          <button type="button" class="rail-link" data-action="open-link" data-link="upstream" aria-label="Based on VODKA" title="Based on VODKA by skuza-oss (GPL-3.0)">
+            <span class="rail-link-icon">${icons.brand}</span>
+            <span class="rail-link-text"><strong>Based on VODKA</strong><small>skuza-oss · GPL-3.0</small></span>
           </button>
           <button type="button" class="rail-link kofi" data-action="open-link" data-link="kofi" aria-label="${tx('Support VODKA')}" title="${tx('Support VODKA on Ko-fi')}">
             <span class="rail-link-icon">${icons.kofi}</span>
-            <span class="rail-link-text"><strong>${tx('Support VODKA')}</strong><small>${tx('Buy me a Ko-fi')}</small></span>
+            <span class="rail-link-text"><strong>Support Upstream</strong><small>VODKA by skuza</small></span>
           </button>
         </div>
       </header>

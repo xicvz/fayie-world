@@ -1,16 +1,30 @@
-# VODKA
+<p align="center">
+  <img src="launcher/public/fayie-logo.png" alt="FAYIE WORLD logo" width="96" height="96">
+</p>
 
-**[💬 Join VODKA on Fluxer](https://fluxer.gg/KWtkSeP9)** · **[☕ Support on Ko-fi](https://ko-fi.com/skuza)**
+# FAYIE WORLD
 
-VODKA (by **skuza**) is a high-performance standalone Windows x64 fork of `larp`, an Xbox Series compatibility layer. It runs the title from a copy you supply and focuses on pushing rendered frame rates, VRAM stability, and effortless PC setup.
+**by 00991** · Custom Windows x64 fork based on **[VODKA v0.7.7](https://github.com/skuza-oss/vodka)**
 
-**This repository and its release ZIP contain no original game files, game code, game assets, saves, caches, or proprietary SDK binaries.** Supply your own copy of the Xbox Series title. The project is independent of the game's developer and publisher. The layer uses replacement HLSL written by hand or adapted from the layer's own shader translation output. See `shaders/replace/README.md` in the source tree.
+### Upstream Attribution & License (GNU GPL-3.0)
 
-## Community & support
+- **FAYIE WORLD** (`by 00991`) is an independent, open-source custom fork built directly on top of **[VODKA](https://github.com/skuza-oss/vodka) v0.7.7** by **skuza-oss**, which itself builds on the open-source **`larp` / `VIctory`** Xbox Series compatibility layer.
+- Distributed under the **GNU General Public License v3.0 (GPL-3.0)**. The original [`LICENSE`](LICENSE) and all upstream notices under [`licenses/`](licenses) are preserved verbatim.
+- **This repository and any release package contain NO original game files, game code, game assets, saves, caches, or proprietary SDK binaries.** Supply your own copy of the Xbox Series title. Replacement HLSL shaders in `shaders/replace/` follow the upstream notice in `shaders/replace/README.md`.
+- This fork is independent of and not affiliated with `skuza-oss`, Rockstar Games, or Take-Two Interactive.
 
-- Chat, help and news: [VODKA on Fluxer](https://fluxer.gg/KWtkSeP9)
-- Support development: [Ko-fi](https://ko-fi.com/skuza)
-- Mirror (code and releases, used by the launcher when GitHub is down): [git.gtahub.st/skuza/vodka](https://git.gtahub.st/skuza/vodka)
+### What Fayie World Adds Over Upstream VODKA v0.7.7
+
+- **8 GB VRAM & 16 GB System RAM Hygiene:** automatic `768 MiB` physical RAM floor for shadow card copies on `<= 16 GiB` hosts (`LARP_HOST_RAM_FLOOR_MB`), leaner `192 MiB` warm pager pool (`LARP_ARENA_KEEP`), early frame-generation VRAM reservation, tighter ReBAR mapped-window (`256 MiB`) and card-copy (`768 MiB`) caps on `< 10 GiB` GPUs, and separate PC-RAM vs. VRAM-mapped idle eviction (`>= 2,000 ms` floor).
+- **Hybrid P+E Core Driving Performance:** scales unbound deferred command-list translators to `6` threads across dedicated E-cores on hybrid non-SMT CPUs (such as Intel Core Ultra `8P+12E`), enables `2` E-core DirectStorage burst workers on `<= 16 GiB` hosts with `>= 8` E-cores, and allows isolated E-core reader boost without preempting P-core render threads.
+- **Controller & USB/HID Stability:** async HID feature I/O, PlayStation DualShock 4 write backoff, adaptive SDL polling intervals, and safer submit-ahead priority handling to prevent peripheral dropouts.
+
+### Upstream Community & Mirrors
+
+- Upstream repository & releases: [github.com/skuza-oss/vodka](https://github.com/skuza-oss/vodka)
+- Upstream chat (VODKA on Fluxer): [fluxer.gg/KWtkSeP9](https://fluxer.gg/KWtkSeP9)
+- Support upstream VODKA developer (`skuza`): [ko-fi.com/skuza](https://ko-fi.com/skuza)
+- Upstream mirror: [git.gtahub.st/skuza/vodka](https://git.gtahub.st/skuza/vodka)
 
 ## Requirements
 
