@@ -1142,6 +1142,14 @@ pub(super) fn present() -> bool {
     mode() != Mode::Off && hid_paths().iter().any(|path| in_path(&String::from_utf16_lossy(path)).is_some())
 }
 
+#[cfg(windows)]
+pub(super) fn dualsense_present() -> bool {
+    mode() != Mode::Off
+        && hid_paths()
+            .iter()
+            .any(|path| in_path(&String::from_utf16_lossy(path)) == Some(Sony::DualSense))
+}
+
 /// The PlayStation pad a HID device path names by its vendor and product
 /// id: `vid_054c&pid_0ce6` on USB, `vid&0002054c_pid&0ce6` on Bluetooth.
 pub(super) fn in_path(path: &str) -> Option<Sony> {
@@ -1198,7 +1206,7 @@ mod host {
     };
     use windows_sys::Win32::Devices::HumanInterfaceDevice::{
         HIDD_ATTRIBUTES, HIDP_CAPS, HIDP_STATUS_SUCCESS, HidD_FreePreparsedData,
-        HidD_GetAttributes, HidD_GetFeature, HidD_GetHidGuid, HidD_GetPreparsedData,
+        HidD_GetAttributes, HidD_GetHidGuid, HidD_GetPreparsedData,
         HidD_GetSerialNumberString, HidP_GetCaps,
     };
     use windows_sys::Win32::Foundation::{
@@ -1210,7 +1218,7 @@ mod host {
         ReadFile, WriteFile,
     };
     use windows_sys::Win32::System::IO::{
-        CancelIoEx, GetOverlappedResult, GetOverlappedResultEx, OVERLAPPED,
+        CancelIoEx, DeviceIoControl, GetOverlappedResult, GetOverlappedResultEx, OVERLAPPED,
     };
     use windows_sys::Win32::System::Threading::CreateEventW;
 
@@ -1222,8 +1230,15 @@ mod host {
         sync_active_hooks, triggers,
     };
 
-    /// How often to look for newly connected pads.
-    const SCAN: Duration = Duration::from_secs(2);
+    /// How often to look for newly connected pads when none is open, and when
+    /// at least one is already active.
+    const SCAN_IDLE: Duration = Duration::from_secs(4);
+    const SCAN_ACTIVE: Duration = Duration::from_secs(10);
+
+    /// `IOCTL_HID_GET_FEATURE` (`CTL_CODE(FILE_DEVICE_KEYBOARD, 100, METHOD_OUT_DIRECT, FILE_ANY_ACCESS)`).
+    const IOCTL_HID_GET_FEATURE: u32 = 0x000B_0192;
+    /// Maximum time to wait for an overlapped HID feature report.
+    const FEATURE_TIMEOUT_MS: u32 = 250;
 
     /// A pad in full-report mode sends reports all the time (hundreds a
     /// second); this long without one and we ask it whether it is still
@@ -1296,7 +1311,12 @@ mod host {
             std::thread::spawn(|| {
                 while !RELEASING.load(Ordering::Acquire) {
                     scan();
-                    std::thread::sleep(SCAN);
+                    let delay = if CONNECTED_NOW.load(Ordering::Acquire) {
+                        SCAN_ACTIVE
+                    } else {
+                        SCAN_IDLE
+                    };
+                    std::thread::sleep(delay);
                 }
             });
         });
@@ -1492,14 +1512,68 @@ mod host {
         }
     }
 
-    /// Feature report `id` into `buffer` (its first byte), `false` when the
-    /// pad did not answer. A round trip to the pad, so over Bluetooth it also
-    /// tells whether the pad is still there.
+    struct OwnedEvent(HANDLE);
+
+    impl Drop for OwnedEvent {
+        fn drop(&mut self) {
+            if !self.0.is_null() {
+                // SAFETY: manual-reset event created by this thread.
+                unsafe { CloseHandle(self.0) };
+            }
+        }
+    }
+
+    /// Feature report `id` into `buffer` (its first byte) using overlapped
+    /// `IOCTL_HID_GET_FEATURE` with a bounded timeout, avoiding synchronous
+    /// `HidD_GetFeature` on a `FILE_FLAG_OVERLAPPED` handle.
     fn feature(handle: HANDLE, id: u8, buffer: &mut [u8]) -> bool {
+        if buffer.is_empty() {
+            return false;
+        }
         buffer.fill(0);
         buffer[0] = id;
-        // SAFETY: the buffer is as long as we say.
-        unsafe { HidD_GetFeature(handle, buffer.as_mut_ptr().cast(), buffer.len() as u32) }
+        // SAFETY: unnamed manual-reset event; no security attributes.
+        let event = OwnedEvent(unsafe { CreateEventW(std::ptr::null(), 1, 0, std::ptr::null()) });
+        if event.0.is_null() {
+            return false;
+        }
+        // SAFETY: plain data; only `hEvent` is set.
+        let mut overlapped: OVERLAPPED = unsafe { std::mem::zeroed() };
+        overlapped.hEvent = event.0;
+        let mut got = 0u32;
+        // SAFETY: `handle` is open with `FILE_FLAG_OVERLAPPED`; `buffer` and
+        // `overlapped` outlive the request because every exit drains it.
+        let ok = unsafe {
+            DeviceIoControl(
+                handle,
+                IOCTL_HID_GET_FEATURE,
+                std::ptr::null(),
+                0,
+                buffer.as_mut_ptr().cast(),
+                buffer.len() as u32,
+                std::ptr::null_mut(),
+                &mut overlapped,
+            )
+        };
+        if ok != 0 {
+            return true;
+        }
+        // SAFETY: plain query.
+        if unsafe { GetLastError() } != ERROR_IO_PENDING {
+            return false;
+        }
+        // SAFETY: the IOCTL started above and `overlapped`/`buffer` remain valid.
+        if unsafe { GetOverlappedResultEx(handle, &overlapped, &mut got, FEATURE_TIMEOUT_MS, 0) }
+            != 0
+        {
+            return got > 0;
+        }
+        // SAFETY: cancel and drain before returning so `buffer` and `overlapped` cannot be touched after drop.
+        unsafe {
+            CancelIoEx(handle, &overlapped);
+            GetOverlappedResult(handle, &overlapped, &mut got, 1);
+        }
+        false
     }
 
     /// Asks for the calibration report: it switches a pad on Bluetooth to
@@ -1669,7 +1743,9 @@ mod host {
             tracing::info!(path = %lower, pad = name, bluetooth, "PlayStation pad connected");
             let was_connected = CONNECTED_NOW.swap(true, Ordering::AcqRel);
             sync_active_hooks();
-            super::super::haptics::on_playstation_connected();
+            if pad == Sony::DualSense {
+                super::super::haptics::on_playstation_connected();
+            }
             if !was_connected && enabled() {
                 tracing::info!(
                     "PlayStation pad active: DualSense adaptive triggers, light bar, R2 notch, and PS5 rumble curve enabled"
@@ -1746,6 +1822,10 @@ mod host {
         };
         let mut sent_lightbar: Option<[u8; 3]> = None;
         let mut write_failed = false;
+        let mut last_write: Option<Instant> = None;
+        let mut write_backoff_until: Option<Instant> = None;
+        let mut write_backoff_ms: u64 = 0;
+        let min_write_gap = Duration::from_millis(if bluetooth { 32 } else { 16 });
         // Clear any leftover adaptive-trigger resistance from a previous
         // session before the title sets new effects (#1285).
         release_adaptive_triggers(handle, wrote, kind, bluetooth, reports.output);
@@ -1759,32 +1839,52 @@ mod host {
             let wanted = request.speeds();
             let wanted_triggers = triggers();
             let lightbar = lightbar();
+            let need_triggers = kind == Sony::DualSense && wanted_triggers != sent_triggers;
             let need_lightbar = lightbar.is_some() && lightbar != sent_lightbar;
-            if (wanted != sent || wanted_triggers != sent_triggers || need_lightbar)
+            if (wanted != sent || need_triggers || need_lightbar)
                 && reports.output > 0
                 && !wrote.is_null()
             {
-                let outgoing_triggers = resolve_trigger_transition(sent_triggers, wanted_triggers);
-                sent = wanted;
-                sent_triggers = wanted_triggers;
-                sent_lightbar = lightbar;
-                let report = rumble_report_with_lightbar(
-                    kind,
-                    bluetooth,
-                    reports.output,
-                    wanted.0,
-                    wanted.1,
-                    outgoing_triggers,
-                    lightbar,
-                );
-                if !write(handle, wrote, &report) && !write_failed && !RELEASING.load(Ordering::Acquire)
-                {
-                    write_failed = true;
-                    tracing::info!(
-                        pad = kind.name(),
+                let now = Instant::now();
+                let gap_ok = last_write.is_none_or(|t| now.duration_since(t) >= min_write_gap);
+                let backoff_ok = write_backoff_until.is_none_or(|until| now >= until);
+                if gap_ok && backoff_ok {
+                    let outgoing_triggers =
+                        resolve_trigger_transition(sent_triggers, wanted_triggers);
+                    sent = wanted;
+                    sent_triggers = wanted_triggers;
+                    sent_lightbar = lightbar;
+                    let report = rumble_report_with_lightbar(
+                        kind,
                         bluetooth,
-                        "a PlayStation pad rumble report did not go out"
+                        reports.output,
+                        wanted.0,
+                        wanted.1,
+                        outgoing_triggers,
+                        lightbar,
                     );
+                    last_write = Some(now);
+                    if write(handle, wrote, &report) {
+                        write_backoff_ms = 0;
+                        write_backoff_until = None;
+                        write_failed = false;
+                    } else {
+                        write_backoff_ms = if write_backoff_ms == 0 {
+                            250
+                        } else {
+                            (write_backoff_ms * 2).min(2000)
+                        };
+                        write_backoff_until =
+                            Some(now + Duration::from_millis(write_backoff_ms));
+                        if !write_failed && !RELEASING.load(Ordering::Acquire) {
+                            write_failed = true;
+                            tracing::info!(
+                                pad = kind.name(),
+                                bluetooth,
+                                "a PlayStation pad rumble report did not go out"
+                            );
+                        }
+                    }
                 }
             }
             if RELEASING.load(Ordering::Acquire) {
@@ -1813,7 +1913,8 @@ mod host {
                     "read failed"
                 };
             }
-            loop {
+            let mut quiet_timeouts: u32 = 0;
+            let got_report = 'wait: loop {
                 // SAFETY: the read started above.
                 let done =
                     unsafe { GetOverlappedResultEx(handle, &overlapped, &mut got, QUIET_MS, 0) };
@@ -1821,7 +1922,7 @@ mod host {
                     if got == 0 {
                         break 'pad "read nothing";
                     }
-                    break;
+                    break 'wait true;
                 }
                 // SAFETY: plain query.
                 if unsafe { GetLastError() } != WAIT_TIMEOUT {
@@ -1839,19 +1940,27 @@ mod host {
                     }
                     break 'pad "exiting";
                 }
+                quiet_timeouts = quiet_timeouts.saturating_add(1);
                 // Silent: whatever was held is not held any more, and the
                 // pad may be gone without the read failing.
                 touchpad.reset();
                 set(None, Some(None));
+                if !bluetooth && quiet_timeouts < 6 {
+                    continue 'wait;
+                }
+                // SAFETY: cancel and drain the pending ReadFile before issuing a feature
+                // report so overlapped requests do not race on the handle.
+                unsafe {
+                    CancelIoEx(handle, &overlapped);
+                    GetOverlappedResult(handle, &overlapped, &mut got, 1);
+                }
                 if !full_reports(handle, kind, &mut reports.feature) {
-                    // SAFETY: cancel the read and wait for it to end, so
-                    // nothing writes into the input buffer once we return.
-                    unsafe {
-                        CancelIoEx(handle, &overlapped);
-                        GetOverlappedResult(handle, &overlapped, &mut got, 1);
-                    }
                     break 'pad "not answering";
                 }
+                break 'wait false;
+            };
+            if !got_report {
+                continue 'pad;
             }
             let report = &reports.input[..got as usize];
             // The adapter without a pad: nothing held, and no pad listed.

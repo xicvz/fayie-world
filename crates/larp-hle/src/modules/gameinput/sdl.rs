@@ -39,10 +39,12 @@ use super::{
     RIGHT, RIGHT_SHOULDER, RIGHT_STICK, Rumbler, Source, UP, VIEW, X, Y, host, lock,
 };
 
-/// The thread's period. XInput is read at each poll (`super::POLL`, 8 ms);
-/// a snapshot is at most this much older than SDL's state when a poll
-/// reads it.
-const TICK: Duration = Duration::from_millis(1);
+/// The thread's active and idle periods, plus hotplug scan cadence.
+/// Active pads poll at 250 Hz (4 ms); when no SDL pad is open, drop to 4 Hz
+/// (250 ms) so SDL does not spin-pump USB/HID enumeration at 1000 Hz.
+const ACTIVE_TICK: Duration = Duration::from_millis(4);
+const IDLE_TICK: Duration = Duration::from_millis(250);
+const PLUG_INTERVAL: Duration = Duration::from_millis(500);
 /// How long the hub's start waits for SDL to start before it gives up on it.
 const START_WAIT: Duration = Duration::from_secs(10);
 /// SDL runs a rumble for a duration; the title, as XInput, sets a speed
@@ -451,6 +453,8 @@ struct Thread<'a> {
     refused: Vec<u32>,
     /// SDL refused a rumble (said once).
     rumble_refused: bool,
+    /// Last time `plug()` enumerated SDL gamepads.
+    last_plug: Instant,
 }
 
 /// The thread that owns SDL: starts it, tells `ready` how it went, then
@@ -470,6 +474,7 @@ fn run(ready: SyncSender<Result<String, String>>, shared: &Shared) {
         changes: [0; PADS],
         refused: Vec::new(),
         rumble_refused: false,
+        last_plug: Instant::now() - PLUG_INTERVAL,
     };
     // The first poll sees the pads there are.
     thread.tick();
@@ -478,7 +483,12 @@ fn run(ready: SyncSender<Result<String, String>>, shared: &Shared) {
         return;
     }
     loop {
-        std::thread::sleep(TICK);
+        let tick = if thread.pads.iter().any(Option::is_some) {
+            ACTIVE_TICK
+        } else {
+            IDLE_TICK
+        };
+        std::thread::sleep(tick);
         thread.tick();
     }
 }
@@ -488,7 +498,10 @@ impl Thread<'_> {
         pump();
         // SAFETY: SDL's call, on its thread.
         unsafe { (self.api.update_gamepads)() };
-        self.plug();
+        if self.last_plug.elapsed() >= PLUG_INTERVAL {
+            self.plug();
+            self.last_plug = Instant::now();
+        }
         self.read();
         self.rumble();
     }

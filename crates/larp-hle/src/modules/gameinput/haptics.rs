@@ -422,7 +422,7 @@ pub(super) fn set_live_mode(mode: &str) -> bool {
         }
         HapticsSetting::Auto => {
             LIVE_DISABLED.store(false, Ordering::Release);
-            if super::playstation::present() {
+            if super::playstation::dualsense_present() {
                 if PLAYER_STARTED.load(Ordering::Acquire) {
                     ACTIVE.store(true, Ordering::Release);
                 } else {
@@ -598,7 +598,7 @@ pub(super) unsafe fn apply_asked(base: usize, size: usize) {
     HOOKED.store(true, Ordering::Release);
     #[cfg(feature = "diagnostics")]
     cadence::on_hook(Ok(()));
-    if setting == HapticsSetting::ForceOn || super::playstation::present() {
+    if setting == HapticsSetting::ForceOn || super::playstation::dualsense_present() {
         start_player();
     } else {
         tracing::info!(
@@ -649,12 +649,14 @@ mod player {
             return;
         }
         let mut announced = false;
+        let mut retry_delay = Duration::from_secs(3);
         while !STOPPING.load(Ordering::Acquire) {
             let before_probe = super::wake_seq();
             // SAFETY: COM calls with parameters built here.
             match unsafe { find() } {
                 Ok(Some((device, name))) => {
                     announced = false;
+                    retry_delay = Duration::from_secs(3);
                     // SAFETY: as above.
                     if let Err(e) = unsafe { play(&device, &name) } {
                         if !STOPPING.load(Ordering::Acquire) {
@@ -662,13 +664,29 @@ mod player {
                         }
                     }
                 }
-                Ok(None) if !announced => {
-                    tracing::warn!(
-                        "haptics: no 4-channel DualSense audio endpoint (connect it by USB); looking again every few seconds"
-                    );
-                    announced = true;
+                Ok(None) => {
+                    if !announced {
+                        tracing::warn!(
+                            "haptics: no 4-channel DualSense audio endpoint (connect it by USB); looking again with backoff"
+                        );
+                        announced = true;
+                    }
+                    if let Some(ring) = lock().as_mut() {
+                        ring.clear();
+                    }
+                    if STOPPING.load(Ordering::Acquire) {
+                        break;
+                    }
+                    super::wait_for_retry(before_probe, retry_delay);
+                    retry_delay = if super::wake_seq() != before_probe {
+                        Duration::from_secs(3)
+                    } else if retry_delay <= Duration::from_secs(3) {
+                        Duration::from_secs(10)
+                    } else {
+                        Duration::from_secs(30)
+                    };
+                    continue;
                 }
-                Ok(None) => {}
                 Err(e) => tracing::warn!(error = %e, "haptics: could not list audio endpoints"),
             }
             if let Some(ring) = lock().as_mut() {
