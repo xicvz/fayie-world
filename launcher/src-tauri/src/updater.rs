@@ -21,7 +21,7 @@ mod history;
 mod install;
 pub use history::previous_releases;
 
-pub const REPO: &str = "skuza-oss/vodka";
+pub const REPO: &str = "xicvz/fayie-world";
 
 /// Read the release stamp without executing the configured runtime.
 pub(crate) fn installed_build_id(path: &Path) -> Option<String> {
@@ -42,6 +42,7 @@ pub(crate) fn installed_build_id(path: &Path) -> Option<String> {
 /// Where releases are published. GitHub is asked first; the mirror on
 /// git.gtahub.st (Forgejo, same release JSON shape) is used when GitHub
 /// cannot be reached or its download fails.
+#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
     GitHub,
@@ -58,7 +59,7 @@ impl Source {
 
     fn api(self) -> &'static str {
         match self {
-            Source::GitHub => "https://api.github.com/repos/skuza-oss/vodka/releases",
+            Source::GitHub => "https://api.github.com/repos/xicvz/fayie-world/releases",
             Source::Mirror => "https://git.gtahub.st/api/v1/repos/skuza/vodka/releases",
         }
     }
@@ -70,7 +71,7 @@ impl Source {
         }
     }
 }
-pub const ASSET_NAME: &str = "vodka-win64.zip";
+pub const ASSET_NAME: &str = "fayie-world-win64.zip";
 pub const CHECKSUMS_NAME: &str = "SHA256SUMS.txt";
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -362,14 +363,10 @@ fn append_suffix(path: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(os)
 }
 
-/// The latest release, from GitHub or, when GitHub fails, from the mirror.
+/// The latest release from GitHub (`xicvz/fayie-world`).
 pub fn check() -> Result<UpdateInfo> {
-    match check_source(Source::GitHub) {
-        Ok(info) => Ok(info),
-        Err(github) => check_source(Source::Mirror).map_err(|mirror| {
-            anyhow!("Could not check for updates. GitHub: {github:#}. git.gtahub.st: {mirror:#}")
-        }),
-    }
+    check_source(Source::GitHub)
+        .map_err(|github| anyhow!("Could not check for updates on GitHub: {github:#}"))
 }
 
 fn check_source(source: Source) -> Result<UpdateInfo> {
@@ -429,7 +426,7 @@ fn download_verified_zip(
     let asset_url = info
         .asset_url
         .as_deref()
-        .context("Release is missing vodka-win64.zip")?;
+        .context("Release is missing fayie-world-win64.zip")?;
     ensure!(
         allowed_update_url(asset_url),
         "Refusing download from an unknown host"
@@ -470,7 +467,7 @@ fn download_verified_zip(
         info.asset_size,
     );
     let mut response = retry_interrupted_get(|| client.get(asset_url).send())
-        .context("Downloading vodka-win64.zip")?;
+        .context("Downloading fayie-world-win64.zip")?;
     ensure!(
         response.status().is_success(),
         "Update download returned HTTP {}",
@@ -593,8 +590,8 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
     let second = iter.next();
     match (first, second) {
         (
-            "vodka.exe" | "larp.exe" | "vodka-launcher.exe" | "LICENSE" | "README.md"
-            | "CHANGELOG.md",
+            "fayie-world.exe" | "fayie-world-launcher.exe" | "vodka.exe" | "larp.exe"
+            | "vodka-launcher.exe" | "LICENSE" | "README.md" | "CHANGELOG.md",
             None,
         ) => Some(clean),
         ("linux", Some(file))
@@ -807,9 +804,11 @@ impl UpdateTarget<'_> {
             } else {
                 ensure!(
                     self.selected.file_name().is_some_and(|name| {
-                        name.eq_ignore_ascii_case("vodka.exe") || name.eq_ignore_ascii_case("larp.exe")
+                        name.eq_ignore_ascii_case("fayie-world.exe")
+                            || name.eq_ignore_ascii_case("vodka.exe")
+                            || name.eq_ignore_ascii_case("larp.exe")
                     }),
-                    "Select the VODKA executable (vodka.exe)"
+                    "Select the Fayie World executable (fayie-world.exe / vodka.exe)"
                 );
                 crate::config::validate_path("larpExe", self.selected)?;
                 self.selected
@@ -917,7 +916,7 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
         let archive = temp.reopen().context("Reopening downloaded update archive")?;
         Ok((install::unpack(archive, version)?, shaders))
     };
-    let (info, (package, shaders)) = download_with_fallback(info, download)?;
+    let (package, shaders) = download(&info)?;
 
     let transaction = begin_file_transaction()?;
     emit_progress(
@@ -1404,11 +1403,11 @@ mod tests {
     #[test]
     fn parses_sha256sums_lines() {
         let hash = "6d8e088e9e26c112fccf49f4655b974637f537947412da59fe8942ec71a720ae";
-        let text = format!("# release sums\n{hash}  vodka-win64.zip\n");
+        let text = format!("# release sums\n{hash}  fayie-world-win64.zip\n");
         assert_eq!(parse_checksum(&text, ASSET_NAME).as_deref(), Some(hash));
-        let star = format!("{} *dist/vodka-win64.zip\n", hash.to_uppercase());
+        let star = format!("{} *dist/fayie-world-win64.zip\n", hash.to_uppercase());
         assert_eq!(parse_checksum(&star, ASSET_NAME).as_deref(), Some(hash));
-        assert_eq!(parse_checksum("badhash  vodka-win64.zip", ASSET_NAME), None);
+        assert_eq!(parse_checksum("badhash  fayie-world-win64.zip", ASSET_NAME), None);
     }
 
     #[test]
@@ -1721,17 +1720,56 @@ mod tests {
     #[test]
     fn allowed_github_hosts_rejects_untrusted_urls() {
         assert!(allowed_update_url(
-            "https://github.com/skuza-oss/vodka/releases/download/v0.2.0/vodka-win64.zip"
+            "https://github.com/xicvz/fayie-world/releases/download/v0.7.7/fayie-world-win64.zip"
         ));
         assert!(allowed_update_url(
-            "https://objects.githubusercontent.com/abc/vodka-win64.zip"
+            "https://objects.githubusercontent.com/abc/fayie-world-win64.zip"
         ));
-        assert!(!allowed_update_url("http://github.com/skuza-oss/vodka"));
+        assert!(!allowed_update_url("http://github.com/xicvz/fayie-world"));
         assert!(allowed_update_url(
             "https://git.gtahub.st/attachments/0b5a598c-ceb8-453a-b96b-795148bcf850"
         ));
         assert!(!allowed_update_url("https://git.gtahub.st.evil.example/x.zip"));
-        assert!(!allowed_update_url("https://evil.example.com/vodka-win64.zip"));
+        assert!(!allowed_update_url("https://evil.example.com/fayie-world-win64.zip"));
+    }
+
+    #[test]
+    fn fayie_world_package_updates_without_creating_vodka_launcher() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let current = root.join("fayie-world-launcher.exe");
+        let core = root.join("fayie-world.exe");
+        fs::write(&current, b"old fayie launcher").unwrap();
+        fs::write(&core, b"old fayie core").unwrap();
+        let mut zip = zip::ZipWriter::new(tempfile::tempfile().unwrap());
+        let opts = SimpleFileOptions::default();
+        for (name, bytes) in [
+            ("fayie-world.exe", b"new fayie core".as_slice()),
+            ("fayie-world-launcher.exe", b"new fayie launcher".as_slice()),
+            ("shader-replace/0123456789abcdef.pixel.dxil", b"shader".as_slice()),
+        ] {
+            zip.start_file(name, opts).unwrap();
+            zip.write_all(bytes).unwrap();
+        }
+        let target = UpdateTarget {
+            base: root,
+            current: &current,
+            selected: &core,
+            rollback: false,
+        };
+        let canonical_root = target.root().unwrap();
+        let package = install::unpack(zip.finish().unwrap(), None).unwrap();
+        target
+            .apply(&canonical_root, package, |relaunch| {
+                assert_eq!(relaunch, current);
+                assert_eq!(fs::read(relaunch).unwrap(), b"new fayie launcher");
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(fs::read(&core).unwrap(), b"new fayie core");
+        assert_eq!(fs::read(&current).unwrap(), b"new fayie launcher");
+        assert!(!root.join("vodka-launcher.exe").exists());
+        assert!(!root.join("vodka.exe").exists());
     }
 
     fn url(value: &str) -> Url {

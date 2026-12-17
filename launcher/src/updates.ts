@@ -195,7 +195,7 @@ function showUpdate(): void {
     <p>${tx('VODKA will verify the download against the SHA-256 checksum from {0}.', info.source ?? 'GitHub')}</p>
     <div class="release-notes" tabindex="0" dir="auto">${esc(info.notes.trim() || info.releaseName)}</div>
     <p>${tx('Your settings, saves and shader cache are kept.')}</p>
-    <p class="update-fork-warning">Upstream VODKA v${esc(info.latestVersion)} is out. Installing directly replaces Fayie World with stock VODKA until Fayie World is rebuilt for v${esc(info.latestVersion)}.</p>
+    <p class="update-fork-note">Official Fayie World release from github.com/xicvz/fayie-world (synced with upstream VODKA v${esc(info.latestVersion)}).</p>
     <div class="version-actions">
       <button class="btn" type="button" autofocus>${tx('Cancel')}</button>
       <button class="btn primary" type="button">${tx('Update & Restart')}</button>
