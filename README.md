@@ -18,6 +18,7 @@
 - **8 GB VRAM & 16 GB System RAM Hygiene:** automatic `768 MiB` physical RAM floor for shadow card copies on `<= 16 GiB` hosts (`LARP_HOST_RAM_FLOOR_MB`), leaner `192 MiB` warm pager pool (`LARP_ARENA_KEEP`), early frame-generation VRAM reservation, tighter ReBAR mapped-window (`256 MiB`) and card-copy (`768 MiB`) caps on `< 10 GiB` GPUs, and separate PC-RAM vs. VRAM-mapped idle eviction (`>= 2,000 ms` floor).
 - **Hybrid P+E Core Driving Performance:** scales unbound deferred command-list translators to `6` threads across dedicated E-cores on hybrid non-SMT CPUs (such as Intel Core Ultra `8P+12E`), enables `2` E-core DirectStorage burst workers on `<= 16 GiB` hosts with `>= 8` E-cores, and allows isolated E-core reader boost without preempting P-core render threads.
 - **Controller & USB/HID Stability:** async HID feature I/O, PlayStation DualShock 4 write backoff, adaptive SDL polling intervals, and safer submit-ahead priority handling to prevent peripheral dropouts.
+- **Portable Naming & Compatibility:** portable installs can be named `fayie-world-launcher.exe` / `fayie-world.exe` with an empty `fayie-portable.txt` marker beside them (full compatibility with `vodka.exe` / `vodka-portable.txt`).
 
 ### Upstream Community & Mirrors
 

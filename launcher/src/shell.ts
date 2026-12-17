@@ -688,6 +688,11 @@ function mountShell(): void {
   app.innerHTML = `
     <div class="app-frame" id="app-frame">
       <div class="titlebar" data-tauri-drag-region>
+        <div class="titlebar-brand" data-tauri-drag-region>
+          <img src="/fayie-logo.png" alt="" width="15" height="15" draggable="false" data-tauri-drag-region>
+          <span class="titlebar-name" data-tauri-drag-region>FAYIE WORLD</span>
+          <span class="titlebar-author" data-tauri-drag-region>00991</span>
+        </div>
         <div class="win-controls" role="group" aria-label="${tx('Window controls')}">
           <button type="button" class="win-btn" data-action="win-min" title="${tx('Minimize')}" aria-label="${tx('Minimize window')}">${icons.winMin}</button>
           <button type="button" class="win-btn" id="win-max-btn" data-action="win-max" title="${tx('Maximize')}" aria-label="${tx('Maximize window')}">${icons.winMax}</button>
@@ -721,17 +726,10 @@ function mountShell(): void {
             ).join('')}
           </nav>
           <div class="rail-footer">
-            <div class="rail-links">
-              <button type="button" class="rail-link" data-action="open-link" data-link="upstream" title="Based on VODKA by skuza-oss (GPL-3.0)">
-                <span class="rail-link-icon">${icons.brand}</span>
-                <span class="rail-link-text"><strong>Based on VODKA</strong><small>skuza-oss · GPL-3.0</small></span>
-              </button>
-              <button type="button" class="rail-link kofi" data-action="open-link" data-link="kofi" title="${tx('Support VODKA on Ko-fi')}">
-                <span class="rail-link-icon">${icons.kofi}</span>
-                <span class="rail-link-text"><strong>Support Upstream</strong><small>VODKA by skuza</small></span>
-              </button>
-            </div>
             ${updateMenu()}
+            <button type="button" class="rail-credit" data-action="open-link" data-link="upstream" title="Based on VODKA by skuza-oss (GNU GPL-3.0)">
+              <span>Based on VODKA · GPL-3.0</span>
+            </button>
           </div>
         </aside>
 
