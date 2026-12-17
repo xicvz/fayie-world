@@ -1730,13 +1730,17 @@ pub fn set_stream_topology(physical: usize, background: usize) {
     let _ = TOPOLOGY.set((physical, background));
 }
 
-fn threads_for(logical: usize, physical: usize, explicit: Option<usize>) -> usize {
+fn threads_for(logical: usize, physical: usize, background: usize, explicit: Option<usize>) -> usize {
     if let Some(n) = explicit.filter(|&n| n != 0) {
         n.min(MOST_THREADS)
     } else if logical <= 6 || (1..=4).contains(&physical) {
         2
     } else if logical <= 8 {
-        3
+        if physical >= 6 && background >= 4 {
+            ((logical / 2) + (background / 4)).clamp(4, 6)
+        } else {
+            3
+        }
     } else {
         (logical / 2).min(8)
     }
@@ -1746,7 +1750,9 @@ fn threads() -> usize {
     static COUNT: OnceLock<usize> = OnceLock::new();
     *COUNT.get_or_init(|| {
         let explicit = std::env::var("LARP_THIN_THREADS").ok().and_then(|s| s.trim().parse().ok());
-        threads_for(crate::host::effective_frame_threads(), TOPOLOGY.get().map_or(0, |t| t.0), explicit)
+        let (physical, background) = TOPOLOGY.get().copied().unwrap_or_default();
+        let bg = if fast_cores_enabled() { 0 } else { background };
+        threads_for(crate::host::effective_frame_threads(), physical, bg, explicit)
     })
 }
 
@@ -3284,9 +3290,13 @@ mod scheduler_tests {
         for (logical, physical, expected) in [(6, 6, 2), (8, 4, 2), (8, 8, 3), (12, 6, 6),
             (16, 8, 8), (24, 12, 8)]
         {
-            assert_eq!(threads_for(logical, physical, None), expected);
-            assert_eq!(threads_for(logical, physical, Some(7)), 7);
+            assert_eq!(threads_for(logical, physical, 0, None), expected);
+            assert_eq!(threads_for(logical, physical, 0, Some(7)), 7);
         }
+        assert_eq!(threads_for(8, 8, 12, None), 6);
+        assert_eq!(threads_for(8, 8, 4, None), 5);
+        assert_eq!(threads_for(8, 4, 8, None), 2);
+        assert_eq!(threads_for(8, 8, 12, Some(4)), 4);
         assert!(can_shed(12, 6, 0));
         assert!(!can_shed(16, 8, 0));
         assert!(!can_shed(12, 6, 2));
