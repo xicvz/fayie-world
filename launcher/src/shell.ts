@@ -697,9 +697,14 @@ function mountShell(): void {
 
       <div class="shell">
         <aside class="rail" aria-label="${tx('Launcher navigation')}">
-          <div class="wordmark" data-tauri-drag-region aria-label="VODKA ${tx('by skuza')}">
-            <span class="wordmark-name" data-tauri-drag-region>VODKA</span>
-            <span class="wordmark-by" data-tauri-drag-region>${tx('by skuza')}</span>
+          <div class="wordmark" data-tauri-drag-region aria-label="FAYIE WORLD by 00991">
+            <div class="wordmark-row" data-tauri-drag-region>
+              <img class="wordmark-logo" src="/fayie-logo.png" alt="" width="40" height="40" draggable="false" data-tauri-drag-region>
+              <div class="wordmark-text" data-tauri-drag-region>
+                <span class="wordmark-name" data-tauri-drag-region>FAYIE<br>WORLD</span>
+                <span class="wordmark-by" data-tauri-drag-region>by 00991</span>
+              </div>
+            </div>
           </div>
           <nav class="rail-nav" role="tablist" aria-orientation="vertical" aria-label="${tx('Primary views')}">
             ${Object.entries(pages).map(
@@ -717,13 +722,13 @@ function mountShell(): void {
           </nav>
           <div class="rail-footer">
             <div class="rail-links">
-              <button type="button" class="rail-link fluxer" data-action="open-link" data-link="fluxer" title="${tx('Join the VODKA server on Fluxer')}">
-                <span class="rail-link-icon">${icons.fluxer}</span>
-                <span class="rail-link-text"><strong>${tx('Join Fluxer')}</strong><small>${tx('VODKA community')}</small></span>
+              <button type="button" class="rail-link" data-action="open-link" data-link="upstream" title="Based on VODKA by skuza-oss (GPL-3.0)">
+                <span class="rail-link-icon">${icons.brand}</span>
+                <span class="rail-link-text"><strong>Based on VODKA</strong><small>skuza-oss · GPL-3.0</small></span>
               </button>
               <button type="button" class="rail-link kofi" data-action="open-link" data-link="kofi" title="${tx('Support VODKA on Ko-fi')}">
                 <span class="rail-link-icon">${icons.kofi}</span>
-                <span class="rail-link-text"><strong>${tx('Support VODKA')}</strong><small>${tx('Buy me a Ko-fi')}</small></span>
+                <span class="rail-link-text"><strong>Support Upstream</strong><small>VODKA by skuza</small></span>
               </button>
             </div>
             ${updateMenu()}
