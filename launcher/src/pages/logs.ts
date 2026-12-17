@@ -275,11 +275,17 @@ function appendLogs(batch: DiagnosticLogLine[], timestamp: string): void {
       line.text = body.replace(/(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]/g, '') + suffix
     }
   }
-  if (state.tab !== 'Logs' || pendingFrame !== undefined) return
+  if (state.tab !== 'Logs' || (typeof document !== 'undefined' && document.hidden) || pendingFrame !== undefined) return
   pendingFrame = requestAnimationFrame(() => {
     pendingFrame = undefined
-    if (state.tab === 'Logs') paintLogs(false)
+    if (state.tab === 'Logs' && (typeof document === 'undefined' || !document.hidden)) paintLogs(false)
   })
+}
+
+function flushVisibleLogs(): void {
+  if (state.tab === 'Logs' && (typeof document === 'undefined' || !document.hidden)) {
+    paintLogs(false)
+  }
 }
 
 function refreshLogs(): void {
@@ -418,6 +424,7 @@ async function runLogAction(name: string, triggerBtn?: HTMLButtonElement): Promi
 
 export {
   appendLogs,
+  flushVisibleLogs,
   logsPage,
   refreshLogs,
   refineFailureNotice,

@@ -1,7 +1,7 @@
 import type { DiagnosticLogLine } from '../api/diagnostics'
 import type { LogFilter } from '../types'
 
-export const MAX_LOG_LINES = 8000
+export const MAX_LOG_LINES = 2000
 
 export interface StoredLogLine extends DiagnosticLogLine {
   timestamp: string

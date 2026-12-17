@@ -88,7 +88,20 @@ impl Output {
             .lock()
             .unwrap()
             .record(&events, self.status.crash.as_ref());
-        let _ = self.app.emit("process-log", &events);
+        let minimized_play = self.status.kind == Kind::Play
+            && self
+                .app
+                .get_webview_window("main")
+                .and_then(|window| window.is_minimized().ok())
+                .unwrap_or(false);
+        if minimized_play {
+            let problems: Vec<_> = events.into_iter().filter(|e| e.is_problem()).collect();
+            if !problems.is_empty() {
+                let _ = self.app.emit("process-log", &problems);
+            }
+        } else {
+            let _ = self.app.emit("process-log", &events);
+        }
     }
 
     pub(crate) fn note(&mut self, text: impl Into<String>) {

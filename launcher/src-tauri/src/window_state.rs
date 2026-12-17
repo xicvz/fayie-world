@@ -170,6 +170,7 @@ impl Placement {
 #[derive(Default)]
 struct Cache {
     enabled: bool,
+    minimized: bool,
     last: Option<Placement>,
     saved: Option<Placement>,
 }
@@ -216,6 +217,99 @@ fn flush(launcher: &Launcher, cache: &Mutex<Cache>) {
 fn read_saved(base: &Path) -> Option<Placement> {
     let bytes = fs::read(base.join(FILE)).ok()?;
     serde_json::from_slice(&bytes).ok()
+}
+
+#[cfg(windows)]
+const WEBVIEW_LOW_MEMORY_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,msEdgeMouseGestureEnabled,Translate,OptimizationHints,MediaRouter --disable-background-networking --disable-component-update --disable-extensions --disable-sync --disable-default-apps --disable-gpu-shader-disk-cache --renderer-process-limit=1 --js-flags=--max-old-space-size=64";
+
+/// Walk a process tree snapshot (`(pid, parent_pid, exe_name)`) and return PIDs
+/// belonging to descendant `msedgewebview2.exe` processes of `root_pid`.
+fn collect_webview_descendants(
+    root_pid: u32,
+    processes: &[(u32, u32, String)],
+) -> Vec<u32> {
+    let mut descendants = std::collections::HashSet::from([root_pid]);
+    loop {
+        let before = descendants.len();
+        for &(pid, parent_pid, _) in processes {
+            if pid != 0 && descendants.contains(&parent_pid) {
+                descendants.insert(pid);
+            }
+        }
+        if descendants.len() == before {
+            break;
+        }
+    }
+    processes
+        .iter()
+        .filter(|&&(pid, _, ref name)| {
+            pid != root_pid
+                && descendants.contains(&pid)
+                && name.eq_ignore_ascii_case("msedgewebview2.exe")
+        })
+        .map(|&(pid, _, _)| pid)
+        .collect()
+}
+
+/// Ask Windows to trim paged working sets for the launcher and its own WebView2 processes.
+pub fn trim_memory() {
+    #[cfg(windows)]
+    trim_memory_impl();
+}
+
+#[cfg(windows)]
+fn trim_memory_impl() {
+    use windows::Win32::{
+        Foundation::CloseHandle,
+        System::{
+            Diagnostics::ToolHelp::{
+                CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+                TH32CS_SNAPPROCESS,
+            },
+            Threading::{GetCurrentProcess, OpenProcess, PROCESS_SET_QUOTA, SetProcessWorkingSetSize},
+        },
+    };
+
+    unsafe {
+        let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
+    }
+
+    let snapshot = match unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) } {
+        Ok(handle) => handle,
+        Err(_) => return,
+    };
+
+    let mut processes = Vec::new();
+    let mut entry = PROCESSENTRY32W {
+        dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+        ..Default::default()
+    };
+    if unsafe { Process32FirstW(snapshot, &mut entry) }.is_ok() {
+        loop {
+            let len = entry
+                .szExeFile
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(entry.szExeFile.len());
+            let name = String::from_utf16_lossy(&entry.szExeFile[..len]);
+            processes.push((entry.th32ProcessID, entry.th32ParentProcessID, name));
+            if unsafe { Process32NextW(snapshot, &mut entry) }.is_err() {
+                break;
+            }
+        }
+    }
+    unsafe {
+        let _ = CloseHandle(snapshot);
+    }
+
+    for pid in collect_webview_descendants(std::process::id(), &processes) {
+        if let Ok(handle) = unsafe { OpenProcess(PROCESS_SET_QUOTA, false, pid) } {
+            unsafe {
+                let _ = SetProcessWorkingSetSize(handle, usize::MAX, usize::MAX);
+                let _ = CloseHandle(handle);
+            }
+        }
+    }
 }
 
 fn webview_directory(base: &Path) -> anyhow::Result<std::path::PathBuf> {
@@ -372,10 +466,12 @@ pub fn open(app: &AppHandle) -> anyhow::Result<()> {
 
     let directory = webview_directory(base)?;
     let build = |visible| {
-        tauri::WebviewWindowBuilder::from_config(app, config)?
+        let builder = tauri::WebviewWindowBuilder::from_config(app, config)?
             .data_directory(directory.clone())
-            .visible(visible)
-            .build()
+            .visible(visible);
+        #[cfg(windows)]
+        let builder = builder.additional_browser_args(WEBVIEW_LOW_MEMORY_ARGS);
+        builder.build()
     };
     #[cfg(windows)]
     let webview = build_windows_webview(build, || app.get_webview_window("main").is_some());
@@ -399,6 +495,7 @@ pub fn open(app: &AppHandle) -> anyhow::Result<()> {
     }
     let cache = Arc::new(Mutex::new(Cache {
         enabled,
+        minimized: window.is_minimized().unwrap_or(false),
         last: Placement::capture(&window, restore, false).unwrap_or(restore),
         saved,
     }));
@@ -449,7 +546,18 @@ pub fn event(window: &Window, event: &WindowEvent) {
     let Some(memory) = window.try_state::<Memory>() else {
         return;
     };
-    let previous = memory.cache.lock().unwrap().last;
+    let previous = {
+        let mut guard = memory.cache.lock().unwrap();
+        if matches!(event, WindowEvent::Resized(_)) {
+            let now_minimized = window.is_minimized().unwrap_or(false);
+            let became_minimized = now_minimized && !guard.minimized;
+            guard.minimized = now_minimized;
+            if became_minimized {
+                std::thread::spawn(trim_memory);
+            }
+        }
+        guard.last
+    };
     if let Ok(current) =
         Placement::capture(window, previous, matches!(event, WindowEvent::Moved(_)))
         && current != previous
@@ -689,6 +797,7 @@ mod tests {
         assert_eq!(read_saved(base), None);
         let mut cache = Cache {
             enabled: false,
+            minimized: false,
             last: Some(NORMAL),
             saved: None,
         };
@@ -710,6 +819,7 @@ mod tests {
         let state = Launcher::new(dir.path().to_owned());
         let cache = Mutex::new(Cache {
             enabled: true,
+            minimized: false,
             last: Some(NORMAL),
             saved: None,
         });
@@ -762,5 +872,18 @@ mod tests {
         let mut custom = Theme::default();
         custom.colors.insert("bg-elevated".into(), "#112233".into());
         assert_eq!(caption_colorref_and_dark(Some(&custom)), (0x0033_2211, true));
+    }
+
+    #[test]
+    fn descendant_walk_selects_only_child_webview_processes() {
+        let processes = vec![
+            (100, 1, "fayie-world-launcher.exe".to_owned()),
+            (200, 100, "msedgewebview2.exe".to_owned()),
+            (201, 200, "msedgewebview2.exe".to_owned()),
+            (202, 100, "fayie-world.exe".to_owned()),
+            (203, 100, "vodka.exe".to_owned()),
+            (300, 50, "msedgewebview2.exe".to_owned()),
+        ];
+        assert_eq!(collect_webview_descendants(100, &processes), vec![200, 201]);
     }
 }

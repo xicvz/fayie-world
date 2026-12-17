@@ -1,15 +1,7 @@
 /* ============================================================================
- * VODKA launcher shell: Downhill Revived's layout on VODKA's ember palette.
- *
- * Loaded after style.css and layered over it. Every colour below comes from
- * the 14 theme tokens (theme.css / Palette Studio), so all presets, light ones
- * included, keep working. The rules this file follows (from Downhill Revived):
- *   - a dark frame (title bar, rail, footer) around a slightly lighter page;
- *   - filled controls with no outlines, one corner radius (--r) for all of them;
- *   - big page title, label then control on hairline-separated rows;
- *   - the main action (Play / Stop) always at the end of the footer;
- *   - the italic wordmark is the only slanted thing.
- * Sizes are for a 1040x700 window; main.ts zooms the whole page with the window.
+ * FAYIE WORLD launcher shell (by 00991, based on VODKA).
+ * Matte graphite surfaces, 4px spacing scale, hairline row dividers,
+ * ENERGY 1 / RHYTHM 2 / MOTION 1 (calm desktop instrument, no glow/loops).
  * ============================================================================ */
 
 @font-face {
@@ -143,6 +135,15 @@ button:disabled,
 input:disabled,
 select:disabled {
   opacity: 0.42;
+  cursor: not-allowed;
+}
+
+a[href],
+button:enabled,
+summary,
+select:enabled,
+label[for] {
+  cursor: pointer;
 }
 
 /* ---------------------------------------------------------------------------
@@ -177,7 +178,7 @@ select:disabled {
 .titlebar-brand {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   min-width: 0;
   pointer-events: none;
 }
@@ -190,22 +191,19 @@ select:disabled {
 }
 
 .titlebar-name {
-  font-family: var(--font-display);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--fg-muted);
 }
 
-.titlebar-author {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--raise);
+.titlebar-ver {
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   color: var(--fg-subtle);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
 }
 
 .win-btn {
@@ -233,26 +231,12 @@ select:disabled {
 }
 
 .wordmark {
-  position: relative;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px;
-  margin-bottom: 14px;
-  background: var(--raise);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-
-.wordmark::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  height: 2px;
-  background: linear-gradient(90deg, var(--accent), var(--warn));
-  opacity: 0.85;
+  gap: 4px;
+  padding: 8px 4px 14px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
 }
 
 .wordmark-row {
@@ -262,51 +246,45 @@ select:disabled {
 }
 
 .wordmark-logo {
-  width: 42px;
-  height: 42px;
+  width: 36px;
+  height: 36px;
   object-fit: contain;
   flex: none;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
 }
 
 .wordmark-text {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 2px;
   min-width: 0;
 }
 
 .wordmark-name {
   font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 900;
-  font-stretch: 118%;
-  font-size: 20px;
-  line-height: 0.94;
-  letter-spacing: -0.015em;
-  text-transform: uppercase;
+  font-style: normal;
+  font-weight: 700;
+  font-stretch: 100%;
+  font-size: 17px;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  text-transform: none;
   color: var(--fg);
 }
 
 .wordmark-by {
-  align-self: flex-start;
-  padding-block: 2px;
-  padding-inline: 6px 7px;
-  border-radius: 4px;
-  background: var(--accent);
-  color: var(--accent-fg);
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  line-height: 1.3;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--fg-subtle);
+  line-height: 1.25;
 }
 
 .rail-nav {
   /* Keep both support cards and the installed version reachable at high zoom. */
   min-height: 0;
   overflow-y: auto;
-  gap: 3px;
+  gap: 4px;
 }
 
 .nav-meta:not(:has(> :not([hidden]))) {
@@ -315,15 +293,15 @@ select:disabled {
 
 .nav-item {
   position: relative;
-  flex: 0 1 42px;
-  min-height: 30px;
-  height: 42px;
+  flex: 0 1 36px;
+  min-height: 32px;
+  height: 36px;
   padding: 0 12px;
-  gap: 12px;
+  gap: 10px;
   border: 0;
   border-radius: var(--r);
-  font-size: 14.5px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 500;
   color: var(--fg-muted);
 }
 
@@ -332,6 +310,7 @@ select:disabled {
 .nav-item > svg {
   width: 17px;
   height: 17px;
+  flex: none;
 }
 
 .nav-item:hover:not(:disabled) {
@@ -340,22 +319,14 @@ select:disabled {
 }
 
 .nav-item[aria-selected="true"] {
-  background: color-mix(in srgb, var(--accent) 11%, var(--raise));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, var(--border));
+  background: var(--raise);
+  box-shadow: inset 0 0 0 1px var(--border);
   color: var(--fg);
-  font-weight: 650;
+  font-weight: 600;
 }
 
-.nav-item[aria-selected="true"]::before {
-  display: block;
-  content: "";
-  position: absolute;
-  inset-inline-start: 0;
-  top: 8px;
-  bottom: 8px;
-  width: 3px;
-  border-radius: 999px;
-  background: var(--accent);
+.nav-item[aria-selected="true"] > svg {
+  color: var(--accent);
 }
 
 .nav-pill {
@@ -463,10 +434,11 @@ html[dir="rtl"] .nav-item {
   justify-content: center;
   padding: 4px 8px;
   border: 0;
-  border-radius: 6px;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
   background: transparent;
   color: var(--fg-subtle);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 500;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -475,15 +447,15 @@ html[dir="rtl"] .nav-item {
 }
 
 .rail-credit:hover {
-  color: var(--fg-muted);
+  color: var(--fg);
 }
 /* page */
 .workspace {
   --content-inset: 40px;
   --content-max-width: 980px;
   background: var(--page);
-  margin: 0 10px 10px 0;
-  border-radius: 14px;
+  margin: 0 8px 8px 0;
+  border-radius: 12px;
   border: 1px solid var(--border);
 }
 
@@ -496,7 +468,7 @@ html[dir="rtl"] .nav-item {
   min-height: 100%;
   display: flex;
   flex-direction: column;
-  padding: 26px var(--content-inset) 22px;
+  padding: 24px var(--content-inset) 24px;
   margin: 0;
 }
 
@@ -649,6 +621,10 @@ html[dir="rtl"] .nav-item {
   height: 8px;
 }
 
+.dot.live {
+  animation: none;
+}
+
 .foot-status .rail-status-text {
   white-space: nowrap;
   overflow: hidden;
@@ -661,9 +637,9 @@ html[dir="rtl"] .nav-item {
   padding: 0 26px;
   gap: 10px;
   border-radius: 10px;
-  box-shadow: 0 4px 18px color-mix(in srgb, var(--accent) 26%, transparent);
+  box-shadow: none;
   font-size: 16px;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: 0.01em;
 }
 
@@ -713,6 +689,10 @@ html[dir="rtl"] .nav-item {
   border: 0;
 }
 
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
 .btn.sm {
   height: 32px;
   padding: 0 12px;
@@ -735,7 +715,7 @@ html[dir="rtl"] .nav-item {
 .btn.primary:hover:not(:disabled) {
   background: var(--accent-hi);
   filter: none;
-  box-shadow: 0 6px 22px color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: none;
 }
 
 .btn.ghost {
@@ -956,6 +936,10 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   height: 8px;
 }
 
+.dot.live {
+  animation: none;
+}
+
 /* ---------------------------------------------------------------------------
  * Surfaces: no outlined cards; tinted notes instead of boxes
  * ------------------------------------------------------------------------ */
@@ -1042,10 +1026,10 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 
 .section-title {
   font-family: var(--font-display);
-  font-size: 12px;
-  font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--fg-muted);
 }
 
@@ -1381,9 +1365,10 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 .adv-section-title,
 .adv-group-title {
   font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 750;
-  letter-spacing: 0.08em;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--fg-muted);
   border-color: var(--line);
 }
@@ -1780,16 +1765,19 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   }
 
   .wordmark {
-    padding: 4px 0 20px;
+    padding: 8px 0 12px;
     align-items: center;
   }
 
-  .wordmark-name {
-    font-size: 15px;
+  .wordmark-logo {
+    width: 32px;
+    height: 32px;
   }
 
+  .wordmark-text,
   .wordmark-by,
-  .nav-meta {
+  .nav-meta,
+  .rail-credit {
     display: none;
   }
 
@@ -2140,4 +2128,172 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   box-shadow: none;
   margin: 0;
   background: var(--raise);
+}
+
+/* ---------------------------------------------------------------------------
+ * Fayie World build summary, update tracking note, and About dialog
+ * ------------------------------------------------------------------------ */
+
+.update-track-note {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 4px 8px;
+  padding: 8px 10px;
+  border-radius: var(--r-in);
+  background: var(--well);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.update-track-note strong {
+  color: var(--fg);
+  font-weight: 650;
+}
+
+.update-track-note span {
+  color: var(--fg-muted);
+}
+
+.update-fork-warning {
+  padding: 10px 12px;
+  border-radius: var(--r);
+  background: color-mix(in srgb, var(--warn) 10%, var(--well));
+  box-shadow: inset calc(var(--inline-sign) * 3px) 0 0 var(--warn);
+  color: var(--fg) !important;
+  font-size: 13px;
+}
+
+.fayie-build-card {
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  background: var(--raise);
+  border: 1px solid var(--line);
+}
+
+.fayie-build-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.fayie-build-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.fayie-build-sub {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--fg-muted);
+}
+
+.fayie-build-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin: 12px 0 0;
+}
+
+.fayie-build-list dt {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+.fayie-build-list dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.about-dialog {
+  width: min(560px, 92vw);
+  max-height: 86vh;
+  overflow: auto;
+}
+
+.about-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.about-head img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  flex: none;
+}
+
+.about-head-meta {
+  font-size: 12.5px;
+  color: var(--fg-muted);
+  margin-top: 2px;
+}
+
+.about-summary {
+  margin: 14px 0 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--fg);
+}
+
+.about-spec-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.about-spec-row {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.about-spec-row dt {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--fg);
+}
+
+.about-spec-row dd {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.about-foot-note {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--fg-subtle);
+}
+
+@media (max-width: 720px) {
+  .fayie-build-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

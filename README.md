@@ -4,7 +4,12 @@
 
 # FAYIE WORLD
 
-**by 00991** · Custom Windows x64 fork based on **[VODKA v0.7.7](https://github.com/skuza-oss/vodka)**
+**by 00991** · Custom Windows x64 fork synced with **[VODKA v0.7.7](https://github.com/skuza-oss/vodka)**
+
+### Version Tracking & Target Hardware
+
+- **Upstream-Synced Versioning:** **Fayie World** tracks upstream **VODKA** releases version for version (`Fayie World v0.7.7` = upstream `VODKA v0.7.7` plus the laptop optimization patchset). When upstream ships a new minor/patch release, Fayie World rebases the patchset onto that exact release rather than inventing separate version numbers.
+- **Target Hardware Profile:** Built specifically for gaming laptops constrained by **8 GB VRAM**, **16 GB System RAM**, and **hybrid P+E core CPUs** (verified on Acer Predator Helios Neo 16S AI: Intel Core Ultra 7 255HX `8P+12E`, NVIDIA GeForce RTX 5060 Laptop GPU `8 GB`, `16 GB DDR5-6400`, Windows 11).
 
 ### Upstream Attribution & License (GNU GPL-3.0)
 
@@ -15,10 +20,17 @@
 
 ### What Fayie World Adds Over Upstream VODKA v0.7.7
 
-- **8 GB VRAM & 16 GB System RAM Hygiene:** automatic `768 MiB` physical RAM floor for shadow card copies on `<= 16 GiB` hosts (`LARP_HOST_RAM_FLOOR_MB`), leaner `192 MiB` warm pager pool (`LARP_ARENA_KEEP`), early frame-generation VRAM reservation, tighter ReBAR mapped-window (`256 MiB`) and card-copy (`768 MiB`) caps on `< 10 GiB` GPUs, and separate PC-RAM vs. VRAM-mapped idle eviction (`>= 2,000 ms` floor).
-- **Hybrid P+E Core Driving Performance:** scales unbound deferred command-list translators to `6` threads across dedicated E-cores on hybrid non-SMT CPUs (such as Intel Core Ultra `8P+12E`), enables `2` E-core DirectStorage burst workers on `<= 16 GiB` hosts with `>= 8` E-cores, and allows isolated E-core reader boost without preempting P-core render threads.
-- **Controller & USB/HID Stability:** async HID feature I/O, PlayStation DualShock 4 write backoff, adaptive SDL polling intervals, and safer submit-ahead priority handling to prevent peripheral dropouts.
-- **Portable Naming & Compatibility:** portable installs can be named `fayie-world-launcher.exe` / `fayie-world.exe` with an empty `fayie-portable.txt` marker beside them (full compatibility with `vodka.exe` / `vodka-portable.txt`).
+#### Runtime & Hardware Optimizations
+- **8 GB VRAM & ReBAR Hygiene:** `768 MiB` card-copy cap and `256 MiB` ReBAR mapped-window cap on `< 10 GiB` GPUs, early frame-generation VRAM reservation, and separated PC-RAM vs. VRAM-mapped idle eviction (`>= 2,000 ms` floor).
+- **16 GB System RAM Hygiene:** Automatic `768 MiB` physical RAM floor for shadow card copies on `<= 16 GiB` hosts (`LARP_HOST_RAM_FLOOR_MB`) and a leaner `192 MiB` warm pager pool (`LARP_ARENA_KEEP`).
+- **Hybrid P+E Core Driving Performance:** Scales unbound deferred command-list translators to `6` threads across dedicated E-cores on hybrid non-SMT CPUs (`8P+12E`), enables `2` E-core DirectStorage burst workers on `<= 16 GiB` hosts with `>= 8` E-cores, and allows isolated E-core reader boost without preempting P-core render threads.
+- **Controller & USB/HID Stability:** Async HID feature I/O, PlayStation DualShock 4 write backoff, adaptive SDL polling intervals, and safer submit-ahead priority handling to prevent peripheral dropouts.
+
+#### Launcher RAM & UI Optimizations
+- **WebView2 Low-Memory Flags:** Runs Windows WebView2 with `--renderer-process-limit=1`, `--js-flags=--max-old-space-size=64`, disabled GPU shader disk cache, and disabled background networking/Sync/Translate/OptimizationHints/MediaRouter features.
+- **Automatic Working-Set Trimming:** Calls Win32 `SetProcessWorkingSetSize` on the launcher and its descendant `msedgewebview2.exe` processes whenever the launcher minimizes or launches the game (strictly leaving `fayie-world.exe` / `vodka.exe` untouched).
+- **Minimized Log IPC Filtering & Timer Suspension:** Keeps writing full logs to `launcher.log` and diagnostics history, while filtering background UI log IPC during gameplay to warnings/errors, capping the DOM log ring buffer to `2,000` lines, pausing settings polling during play, and suspending live telemetry redraws while hidden.
+- **Portable Naming & Compatibility:** Portable installs can be named `fayie-world-launcher.exe` / `fayie-world.exe` with an empty `fayie-portable.txt` marker beside them (full compatibility with `vodka.exe` / `vodka-portable.txt`).
 
 ### Upstream Community & Mirrors
 
