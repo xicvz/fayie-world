@@ -237,11 +237,11 @@ fn run(work: Work) {
 fn worker() {
     WORKER.set(true);
     crate::host::frame_thread();
-    // Match the title's submit thread priority so queued submissions are not delayed behind bulk workers.
+    // Keep submit-ahead above bulk workers without starving OS HID/USB/BT drivers.
     // SAFETY: GetCurrentThread returns a valid pseudo-handle for this thread.
     unsafe {
         use windows::Win32::System::Threading::*;
-        let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+        let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
     }
     loop {
         let (work, at) = {
