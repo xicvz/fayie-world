@@ -172,6 +172,7 @@ impl<B> Staging<B> {
     /// Keeps the current arena ready for the next cut. The caller drops the
     /// returned buffers outside its lock.
     pub(crate) fn trim(&mut self, finished: u64, now: u64) -> Vec<B> {
+        let max_idle = if crate::heaps::low_ram() { 1 } else { MAX_IDLE_ARENAS };
         let mut idle = 0usize;
         let mut released = Vec::new();
         for (i, slot) in self.arenas.iter_mut().enumerate() {
@@ -182,7 +183,7 @@ impl<B> Staging<B> {
                 continue;
             };
             if arena.usage.reusable(finished) {
-                if arena.usage.expired(finished, now) || idle >= MAX_IDLE_ARENAS {
+                if arena.usage.expired(finished, now) || idle >= max_idle {
                     released.push(slot.take().unwrap().buffer);
                 } else {
                     idle += 1;

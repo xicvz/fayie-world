@@ -1526,6 +1526,10 @@ fn short(spares: usize, making: bool, waited_out: bool) -> Short {
     }
 }
 
+fn max_spares() -> usize {
+    if crate::heaps::low_ram() { 1 } else { SPARES }
+}
+
 /// Begin refilling at one quarter of an arena. Once there is a spare,
 /// top up to the limit regardless of the current cut position.
 fn ahead(used: Option<u64>, spares: usize, making: bool) -> bool {
@@ -1537,7 +1541,8 @@ fn ahead(used: Option<u64>, spares: usize, making: bool) -> bool {
 
 impl Queue {
     fn make_ahead(&mut self) -> bool {
-        let go = crate::perf_flags::upload_arena_ahead()
+        let go = self.spares.len() < max_spares()
+            && crate::perf_flags::upload_arena_ahead()
             && ahead(self.arena.as_ref().map(|a| a.used), self.spares.len(), self.making);
         if go {
             self.making = true;
@@ -1546,15 +1551,23 @@ impl Queue {
     }
 
     /// An arena made ([`make_upload`]) kept as a spare; one past
-    /// [`SPARES`] is handed back, to be let go after the lock.
+    /// [`max_spares`] is handed back, to be let go after the lock.
     fn keep_spare(&mut self, arena: Arena) -> Option<Arena> {
-        if self.spares.len() < SPARES {
+        if self.spares.len() < max_spares() {
             self.spares.push(arena);
             None
         } else {
             Some(arena)
         }
     }
+}
+
+pub(crate) fn trim_idle() {
+    let dropped = {
+        let Ok(mut guard) = QUEUE.lock() else { return };
+        guard.as_mut().map(|q| std::mem::take(&mut q.spares)).unwrap_or_default()
+    };
+    drop(dropped);
 }
 
 /// Woken when an arena being made ([`Queue::making`]) is there or failed.

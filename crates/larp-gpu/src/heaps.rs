@@ -180,6 +180,9 @@ fn heap_size_of(kind: Kind) -> u64 {
     } else {
         None
     };
+    if matches!(kind, Kind::ReadBack | Kind::Shared) && crate::host::tight_physical_ram() {
+        return 32 << 20;
+    }
     selected_heap_size(kind, heap_size, card)
 }
 
@@ -395,6 +398,8 @@ pub(crate) fn second() {
     if ram {
         crate::pager::reclaim_kept();
         crate::drivercache::on_low_ram(headroom);
+        crate::texevents::trim_idle();
+        crate::shadow::trim_snapshot_pool();
     }
     let video = crate::host::host().and_then(|h| h.video_memory());
     let limit = upload_spares(ram, headroom, video, UPLOAD_SPARES.load(Ordering::Relaxed));
@@ -725,11 +730,15 @@ fn release(kind: Kind, released: Option<Heap>) {
     }
 }
 
+const PREVENTIVE_CARD_IDLE_MS: u64 = 15_000;
+
 fn card_spare_idle_ms(f: crate::cardmem::Figures, tight: bool) -> Option<u64> {
     if f.over_budget() {
         Some(OVER_BUDGET_IDLE_MS)
     } else if tight && f.budget != 0 && f.used >= f.target() {
         Some(SPARE_IDLE_MS)
+    } else if tight && f.budget != 0 && f.used >= f.target().saturating_sub(512 << 20) {
+        Some(PREVENTIVE_CARD_IDLE_MS)
     } else {
         None
     }
@@ -948,7 +957,9 @@ mod tests {
         for (budget, tight) in [(7_u64 << 30, true), (16 << 30, false)] {
             let f = Figures { budget, system: budget, used: 0 };
             let normal = tight.then_some(SPARE_IDLE_MS);
-            assert_eq!(card_spare_idle_ms(Figures { used: f.target() - 1, ..f }, tight), None);
+            let preventive = tight.then_some(PREVENTIVE_CARD_IDLE_MS);
+            assert_eq!(card_spare_idle_ms(Figures { used: f.target().saturating_sub(512 << 20) - 1, ..f }, tight), None);
+            assert_eq!(card_spare_idle_ms(Figures { used: f.target() - 1, ..f }, tight), preventive);
             assert_eq!(card_spare_idle_ms(Figures { used: f.target(), ..f }, tight), normal);
             assert_eq!(card_spare_idle_ms(Figures { used: budget, ..f }, tight), normal);
             assert_eq!(card_spare_idle_ms(Figures { used: budget + 1, ..f }, tight), Some(OVER_BUDGET_IDLE_MS));
