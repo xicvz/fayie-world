@@ -545,6 +545,9 @@ fn trim_idle<H>(slabs: &Mutex<Slabs<H>>, idle: impl Fn(u64) -> bool) {
 /// Called by the once-per-second host sweep. External resource references
 /// still retain their heap through poolheap::hold or their slot tag.
 pub(crate) fn sweep() {
+    if crate::heaps::low_ram() {
+        trim_idle(&SHARED, |stamp| crate::host::long_ago(stamp, 10_000, 300));
+    }
     if !enabled() {
         return;
     }

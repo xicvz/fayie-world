@@ -1003,6 +1003,14 @@ fn give_back(v: Vec<u8>) {
     drop(dropped);
 }
 
+pub(crate) fn trim_snapshot_pool() {
+    let dropped = {
+        let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
+        std::mem::take(&mut *pool)
+    };
+    drop(dropped);
+}
+
 const NOT_WATCHED: u8 = 2;
 const WATCHED_GUARDED: u8 = 3;
 

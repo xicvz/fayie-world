@@ -1266,7 +1266,7 @@ mod tests {
             ("pipeline/make.rs", "let default = if on_wine {"),
             (
                 "pipeline/make.rs",
-                "let mode = parse_preload_no_depth_mode(env.as_deref(), crate::host::on_wine());",
+                "crate::host::on_wine() || crate::host::tight_physical_ram(),",
             ),
             ("pipeline/samplers.rs", "if crate::host::on_wine() || !nvidia(device) {"),
             (
