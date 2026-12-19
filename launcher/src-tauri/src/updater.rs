@@ -969,7 +969,7 @@ mod tests {
             if attempts.len() == 1 {
                 return Err(std::io::Error::from(std::io::ErrorKind::TimedOut).into());
             }
-            let base = "https://github.com/skuza-oss/vodka/releases/download/v0.7.7";
+            let base = "https://github.com/xicvz/fayie-world/releases/download/v0.7.7";
             assert_eq!(info.asset_url, Some(format!("{base}/{ASSET_NAME}")));
             assert_eq!(info.checksums_url, Some(format!("{base}/{CHECKSUMS_NAME}")));
             assert!(allowed_update_url(info.asset_url.as_deref().unwrap()));
@@ -980,7 +980,7 @@ mod tests {
         .unwrap();
         assert_eq!(attempts, ["git.gtahub.st", "GitHub"]);
         assert_eq!(info.source, "GitHub");
-        assert_eq!(info.release_url, "https://github.com/skuza-oss/vodka/releases/tag/v0.7.7");
+        assert_eq!(info.release_url, "https://github.com/xicvz/fayie-world/releases/tag/v0.7.7");
         assert_eq!(info.latest_version, "0.7.7");
         assert_eq!(info.notes, "notes");
     }
